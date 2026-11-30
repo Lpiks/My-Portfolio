@@ -16,6 +16,7 @@ import {
 } from 'react-icons/fa';
 import DeleteConfirmationModal from '../../components/admin/DeleteConfirmationModal';
 import WorldMapChart from '../../components/admin/WorldMapChart';
+import CalendarDateFilter, { getLocalTodayStr } from '../../components/admin/CalendarDateFilter';
 
 function formatDuration(sec = 0) {
     if (!sec || sec <= 0) return '0s';
@@ -28,27 +29,35 @@ const Analytics = () => {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [page, setPage] = useState(1);
+    const [selectedDate, setSelectedDate] = useState(() => getLocalTodayStr());
     const [clearModalOpen, setClearModalOpen] = useState(false);
     const [ga4Open, setGa4Open] = useState(false);
     const [ga4Loading, setGa4Loading] = useState(false);
     const [ga4Data, setGa4Data] = useState(null);
     const [ga4Range, setGa4Range] = useState('365daysAgo');
 
-    const fetchSummary = useCallback(async (targetPage = page) => {
+    const fetchSummary = useCallback(async (targetPage = page, targetDate = selectedDate) => {
         setLoading(true);
         try {
-            const res = await api.get(`/api/analytics/summary?page=${targetPage}&limit=15`, { withCredentials: true });
+            const tzOffset = new Date().getTimezoneOffset();
+            const dateParam = targetDate ? `&date=${targetDate}&tzOffset=${tzOffset}` : '';
+            const res = await api.get(`/api/analytics/summary?page=${targetPage}&limit=15${dateParam}`, { withCredentials: true });
             setData(res.data);
         } catch (err) {
             toast.error('Failed to load visitor analytics');
         } finally {
             setLoading(false);
         }
-    }, [page]);
+    }, [page, selectedDate]);
 
     useEffect(() => {
-        fetchSummary(page);
-    }, [fetchSummary, page]);
+        fetchSummary(page, selectedDate);
+    }, [fetchSummary, page, selectedDate]);
+
+    const handleDateChange = (newDate) => {
+        setSelectedDate(newDate);
+        setPage(1);
+    };
 
     const fetchGA4 = async (range = ga4Range) => {
         setGa4Loading(true);
@@ -113,6 +122,7 @@ const Analytics = () => {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
+                    <CalendarDateFilter selectedDate={selectedDate} onChange={handleDateChange} />
                     <button
                         type="button"
                         onClick={handleFetchGA4}
@@ -126,7 +136,7 @@ const Analytics = () => {
                     </button>
                     <button
                         type="button"
-                        onClick={() => fetchSummary(page)}
+                        onClick={() => fetchSummary(page, selectedDate)}
                         className="flex items-center gap-2 px-4 py-2 bg-secondary border border-glass-border rounded-lg text-sm text-gray-200 hover:border-accent hover:text-accent transition-colors"
                     >
                         <FaSyncAlt className={loading ? 'animate-spin' : ''} size={12} /> Refresh

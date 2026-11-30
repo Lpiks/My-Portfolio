@@ -137,6 +137,17 @@ const getAnalyticsSummary = async (req, res) => {
         const limit = Math.max(5, Math.min(50, parseInt(req.query?.limit, 10) || 15));
         const skip = (page - 1) * limit;
 
+        const dateParam = typeof req.query?.date === 'string' ? req.query.date.trim() : '';
+        const dateMatch = {};
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+            const [y, m, d] = dateParam.split('-').map(Number);
+            const tzOffsetMin = parseInt(req.query?.tzOffset, 10);
+            const offsetMs = Number.isFinite(tzOffsetMin) ? tzOffsetMin * 60000 : 0;
+            const startUtc = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0) + offsetMs);
+            const endUtc = new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) + offsetMs);
+            dateMatch.createdAt = { $gte: startUtc, $lte: endUtc };
+        }
+
         const startOfToday = new Date();
         startOfToday.setHours(0, 0, 0, 0);
 
@@ -152,35 +163,38 @@ const getAnalyticsSummary = async (req, res) => {
             deviceBreakdown,
             recentVisits,
         ] = await Promise.all([
-            Visit.countDocuments(),
+            Visit.countDocuments(dateMatch),
             Visit.countDocuments({ createdAt: { $gte: startOfToday } }),
-            Visit.distinct('sessionId', { sessionId: { $ne: '' } }),
+            Visit.distinct('sessionId', { ...dateMatch, sessionId: { $ne: '' } }),
             Visit.aggregate([
-                { $match: { durationSeconds: { $gt: 0 } } },
+                { $match: { ...dateMatch, durationSeconds: { $gt: 0 } } },
                 { $group: { _id: null, avg: { $avg: '$durationSeconds' } } },
             ]),
-            Visit.countDocuments({ projectId: { $ne: null } }),
+            Visit.countDocuments({ ...dateMatch, projectId: { $ne: null } }),
             Visit.aggregate([
-                { $match: { projectId: { $ne: null } } },
+                { $match: { ...dateMatch, projectId: { $ne: null } } },
                 { $group: { _id: '$projectId', title: { $first: '$pageTitle' }, path: { $first: '$path' }, views: { $sum: 1 }, avgDuration: { $avg: '$durationSeconds' } } },
                 { $sort: { views: -1 } },
                 { $limit: 8 },
             ]),
             Visit.aggregate([
+                { $match: dateMatch },
                 { $group: { _id: '$referrer', count: { $sum: 1 } } },
                 { $sort: { count: -1 } },
                 { $limit: 8 },
             ]),
             Visit.aggregate([
+                { $match: dateMatch },
                 { $group: { _id: '$country', count: { $sum: 1 } } },
                 { $sort: { count: -1 } },
                 { $limit: 8 },
             ]),
             Visit.aggregate([
+                { $match: dateMatch },
                 { $group: { _id: '$device', count: { $sum: 1 } } },
                 { $sort: { count: -1 } },
             ]),
-            Visit.find({}).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+            Visit.find(dateMatch).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
         ]);
 
         const totalPages = Math.max(1, Math.ceil(totalVisits / limit));
