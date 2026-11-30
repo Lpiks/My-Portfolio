@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { useProjects } from '../../context/ProjectContext';
 import { useMessages } from '../../context/MessageContext';
-import { FaProjectDiagram, FaEnvelope } from 'react-icons/fa';
+import { FaProjectDiagram, FaEnvelope, FaArrowRight, FaExternalLinkAlt } from 'react-icons/fa';
 import Skeleton from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
+import { classifyProject } from '../../utils/projectClassifier';
 
 const Dashboard = () => {
     const { projects, loading: projectsLoading, fetchProjects } = useProjects();
@@ -21,6 +23,16 @@ const Dashboard = () => {
         messages: messages.length,
         unread: unreadCount
     };
+
+    const categoryBreakdown = useMemo(() => {
+        const counts = { web: 0, desktop: 0, automation: 0, mobile: 0, featured: 0 };
+        for (const p of projects) {
+            const { category } = classifyProject(p);
+            counts[category] = (counts[category] || 0) + 1;
+            if (p.featuredOnHome) counts.featured += 1;
+        }
+        return counts;
+    }, [projects]);
 
     return (
         <div className="space-y-10">
@@ -51,14 +63,11 @@ const Dashboard = () => {
                             )}
                         </div>
 
-                        <div className="mt-6 pt-6 border-t border-white/5 flex items-center gap-2 text-xs text-gray-500">
-                            <div className="w-16 h-8 opacity-40">
-                                {/* Simple SVG Sparkline */}
-                                <svg viewBox="0 0 100 50" className="w-full h-full stroke-accent fill-none stroke-[3px]">
-                                    <path d="M0 40 Q 25 45, 50 20 T 100 10" />
-                                </svg>
-                            </div>
-                            <span>Portfolio Growth</span>
+                        <div className="mt-6 pt-6 border-t border-white/5 flex items-center justify-between text-xs text-gray-400">
+                            <span>Home Featured: <strong className="text-accent tabular-nums">{categoryBreakdown.featured}</strong></span>
+                            <Link to="projects" className="text-accent hover:underline inline-flex items-center gap-1 font-mono">
+                                Manage <FaArrowRight className="text-[10px]" />
+                            </Link>
                         </div>
                     </div>
                 </div>
@@ -88,9 +97,11 @@ const Dashboard = () => {
                             )}
                         </div>
 
-                        <div className="mt-6 pt-6 border-t border-white/5 flex items-center gap-2 text-xs text-gray-500">
-                            <span className="text-blue-400 font-bold bg-blue-500/10 px-2 py-1 rounded">+5</span>
-                            <span>New inquiries this month</span>
+                        <div className="mt-6 pt-6 border-t border-white/5 flex items-center justify-between text-xs text-gray-400">
+                            <span>Total Received Inquiries</span>
+                            <Link to="inbox" className="text-blue-400 hover:underline inline-flex items-center gap-1 font-mono">
+                                Open Inbox <FaArrowRight className="text-[10px]" />
+                            </Link>
                         </div>
                     </div>
                 </div>
@@ -128,6 +139,62 @@ const Dashboard = () => {
                             )}
                         </div>
                     </div>
+                </div>
+            </div>
+
+            {/* Domain Breakdown & Recent Inquiries */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div className="bg-secondary/40 border border-glass-border rounded-3xl p-7 space-y-5">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-bold font-heading text-white">Catalog Distribution</h3>
+                        <a
+                            href="/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-mono text-accent hover:underline inline-flex items-center gap-1.5"
+                        >
+                            View Public Site <FaExternalLinkAlt className="text-[10px]" />
+                        </a>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                        {[
+                            { label: 'Web & 3D Platforms', value: categoryBreakdown.web },
+                            { label: 'Desktop & Industrial ERPs', value: categoryBreakdown.desktop },
+                            { label: 'Automation & AI Bots', value: categoryBreakdown.automation },
+                            { label: 'Mobile Apps', value: categoryBreakdown.mobile },
+                        ].map((row) => (
+                            <div key={row.label} className="bg-primary/50 border border-glass-border rounded-2xl p-4">
+                                <p className="text-xs font-mono text-gray-400">{row.label}</p>
+                                <p className="text-2xl font-bold font-mono text-white mt-1 tabular-nums">{row.value}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="bg-secondary/40 border border-glass-border rounded-3xl p-7 space-y-4">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-bold font-heading text-white">Recent Inquiries</h3>
+                        <Link to="inbox" className="text-xs font-mono text-accent hover:underline">
+                            View All
+                        </Link>
+                    </div>
+                    {messages.length === 0 ? (
+                        <p className="text-sm text-gray-400 py-6">No inquiries yet.</p>
+                    ) : (
+                        <div className="space-y-3">
+                            {messages.slice(0, 4).map((m) => (
+                                <div key={m._id} className="bg-primary/50 border border-glass-border rounded-xl p-3.5 flex items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-bold text-white truncate">{m.senderName}</p>
+                                        <p className="text-xs text-gray-400 truncate">{m.subject || m.message}</p>
+                                    </div>
+                                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full shrink-0 ${m.isRead ? 'bg-white/5 text-gray-400' : 'bg-accent/20 text-accent font-bold'}`}>
+                                        {m.isRead ? 'Read' : 'Unread'}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

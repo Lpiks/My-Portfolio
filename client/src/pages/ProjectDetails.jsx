@@ -3,9 +3,10 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
-import { FaGithub, FaExternalLinkAlt, FaCheckCircle, FaArrowLeft } from 'react-icons/fa';
+import { FaGithub, FaExternalLinkAlt, FaCheckCircle, FaArrowLeft, FaDesktop, FaTerminal } from 'react-icons/fa';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { getOptimizedImage } from '../utils/imageUtils';
+import { classifyProject, getCategoryLabel } from '../utils/projectClassifier';
 
 const ProjectDetails = () => {
     const { id } = useParams();
@@ -75,6 +76,9 @@ const ProjectDetails = () => {
 
     if (!project) return <div className="text-center py-20">Project not found</div>;
 
+    const { category, isFlagship } = classifyProject(project);
+    const isMobile = category === 'mobile';
+
     return (
         <motion.div
             initial={{ opacity: 0 }}
@@ -86,13 +90,23 @@ const ProjectDetails = () => {
                 <title>{`${project.title} | Abdelhadi Hammaz`}</title>
                 <meta name="description" content={`Case study for ${project.title}: ${project.description.substring(0, 150)}...`} />
             </Helmet>
-            <Link to="/" className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-8 transition-colors">
-                <FaArrowLeft /> Back to Project Gallery
+            <Link to="/projects" className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-8 transition-colors">
+                <FaArrowLeft /> Back to Project Archive
             </Link>
 
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-6">
                 <div className="max-w-3xl">
+                    <div className="flex flex-wrap items-center gap-2 mb-3">
+                        <span className="px-3 py-1 rounded-full bg-secondary border border-glass-border text-xs font-mono text-gray-300">
+                            {getCategoryLabel(category)}
+                        </span>
+                        {isFlagship && (
+                            <span className="px-3 py-1 rounded-full bg-accent/15 border border-accent/40 text-xs font-mono text-accent font-bold">
+                                Flagship System
+                            </span>
+                        )}
+                    </div>
                     <h1 className="text-4xl md:text-6xl font-bold font-heading mb-4 text-white">{project.title}</h1>
                     <div className="flex flex-wrap gap-2">
                         {project.techStack.map(tech => (
@@ -104,16 +118,21 @@ const ProjectDetails = () => {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-4">
                     {project.repoLink && (
                         <a href={project.repoLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3 bg-secondary hover:bg-white hover:text-primary border border-glass-border transform hover:-translate-y-1 transition-all rounded-full font-bold">
                             <FaGithub /> Source Code
                         </a>
                     )}
-                    {project.liveLink && (
+                    {project.liveLink ? (
                         <a href={project.liveLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3 bg-accent hover:bg-accent-dark text-white transform hover:-translate-y-1 transition-all rounded-full font-bold shadow-lg shadow-accent/20">
                             <FaExternalLinkAlt /> Live Preview
                         </a>
+                    ) : (
+                        <span className="flex items-center gap-2 px-5 py-3 bg-secondary/80 border border-accent/30 text-accent rounded-full font-mono text-xs uppercase tracking-wider">
+                            {category === 'automation' ? <FaTerminal /> : <FaDesktop />}
+                            {category === 'automation' ? 'Autonomous Daemon / Suite' : 'On-Premise Desktop Binary'}
+                        </span>
                     )}
                 </div>
             </div>
@@ -123,16 +142,26 @@ const ProjectDetails = () => {
                 {/* Left: Gallery (2 Columns wide) */}
                 <div className="lg:col-span-2 space-y-4">
                     <div
-                        className="aspect-video bg-gray-900 rounded-2xl overflow-hidden border border-glass-border shadow-2xl cursor-pointer relative group"
+                        className="aspect-video bg-gray-900 rounded-2xl overflow-hidden border border-glass-border shadow-2xl cursor-pointer relative group flex items-center justify-center"
                         onClick={() => setIsLightboxOpen(true)}
                     >
                         {project.images && project.images.length > 0 ? (
                             <>
-                                <img 
-                                    src={getOptimizedImage(project.images[activeImage].url, 1200)} 
-                                    alt={project.title} 
-                                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-                                />
+                                {isMobile ? (
+                                    <div className="h-[90%] aspect-[9/19] rounded-[24px] border-[4px] border-gray-700 bg-black overflow-hidden shadow-2xl">
+                                        <img
+                                            src={getOptimizedImage(project.images[activeImage].url, 800)}
+                                            alt={project.title}
+                                            className="w-full h-full object-cover"
+                                        />
+                                    </div>
+                                ) : (
+                                    <img 
+                                        src={getOptimizedImage(project.images[activeImage].url, 1200)} 
+                                        alt={project.title} 
+                                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
+                                    />
+                                )}
                                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
                                     <span className="bg-black/50 text-white px-4 py-2 rounded-full backdrop-blur-sm text-sm font-bold">Click to Expand</span>
                                 </div>

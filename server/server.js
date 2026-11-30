@@ -30,6 +30,7 @@ app.use(cors({
         const allowedOrigins = [
             'http://localhost:5173',
             'http://localhost:3000',
+            'https://abdelhadi-hammaz.netlify.app',
             'https://abdelhadihammaz.netlify.app',
             process.env.FRONTEND_URL
         ].filter(Boolean);
@@ -84,6 +85,7 @@ app.get('/', (req, res) => {
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/projects', require('./routes/projectRoutes'));
 app.use('/api/messages', require('./routes/messageRoutes'));
+app.use('/api/analytics', require('./routes/analyticsRoutes'));
 
 // Global Error Handler
 app.use((err, req, res, next) => {

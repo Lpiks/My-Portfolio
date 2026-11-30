@@ -10,6 +10,11 @@ const projectSchema = new mongoose.Schema({
         required: true
     },
     techStack: [String],
+    category: {
+        type: String,
+        enum: ['web', 'desktop', 'automation', 'mobile'],
+        default: 'web'
+    },
     images: [{
         url: String,
         public_id: String

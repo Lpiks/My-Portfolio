@@ -15,6 +15,9 @@ const ProjectDetails = lazy(() => import('./pages/ProjectDetails'));
 const ServiceDetail = lazy(() => import('./pages/ServiceDetail'));
 const Process = lazy(() => import('./pages/Process'));
 const TechStack = lazy(() => import('./pages/TechStack'));
+const About = lazy(() => import('./pages/About'));
+const Resume = lazy(() => import('./pages/Resume'));
+const Architecture = lazy(() => import('./pages/Architecture'));
 const Contact = lazy(() => import('./pages/Contact'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -66,6 +69,9 @@ function App() {
                             <Route path="/services/:serviceSlug" element={<ServiceDetail />} />
                             <Route path="/process" element={<Process />} />
                             <Route path="/stack" element={<TechStack />} />
+                            <Route path="/about" element={<About />} />
+                            <Route path="/resume" element={<Resume />} />
+                            <Route path="/architecture" element={<Architecture />} />
                             <Route path="/contact" element={<Contact />} />
 
                             {/* --- ADMIN AUTH ROUTE --- */}

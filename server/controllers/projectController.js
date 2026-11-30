@@ -55,7 +55,9 @@ const uploadToCloudinary = (buffer, resourceType = 'image') => {
 // @access  Private/Admin
 const createProject = async (req, res) => {
     try {
-        const { title, description, techStack, liveLink, repoLink, demoVideo, featured, featuredOnHome, displayOrder } = req.body;
+        const { title, description, techStack, category, liveLink, repoLink, demoVideo, featured, featuredOnHome, displayOrder } = req.body;
+        const validCategories = ['web', 'desktop', 'automation', 'mobile'];
+        const normalizedCategory = validCategories.includes(category) ? category : 'web';
 
         let uploadedImages = [];
         let uploadedVideoUrl = '';
@@ -88,6 +90,7 @@ const createProject = async (req, res) => {
             title,
             description,
             techStack: parsedTechStack,
+            category: normalizedCategory,
             features: parsedFeatures,
             images: uploadedImages, // Array of {url, public_id}
             liveLink,
@@ -111,12 +114,17 @@ const createProject = async (req, res) => {
 // @access  Private/Admin
 const updateProject = async (req, res) => {
     try {
-        const { title, description, techStack, liveLink, repoLink, demoVideo, featured, featuredOnHome, displayOrder } = req.body;
+        const { title, description, techStack, category, liveLink, repoLink, demoVideo, featured, featuredOnHome, displayOrder } = req.body;
+        const validCategories = ['web', 'desktop', 'automation', 'mobile'];
+        const normalizedCategory = validCategories.includes(category) ? category : 'web';
         const project = await Project.findById(req.params.id);
 
         if (project) {
             project.title = title || project.title;
             project.description = description || project.description;
+            if (validCategories.includes(category)) {
+                project.category = normalizedCategory;
+            }
             project.liveLink = liveLink || project.liveLink;
             project.repoLink = repoLink || project.repoLink;
             project.demoVideo = demoVideo || project.demoVideo;

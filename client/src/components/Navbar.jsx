@@ -30,8 +30,10 @@ const Navbar = () => {
     const navLinks = [
         { name: 'Home', path: '/' },
         { name: 'Projects', path: '/projects' },
-        { name: 'Process', path: '/process' },
-        { name: 'Tech Stack', path: '/stack' },
+        { name: 'Architecture', path: '/architecture' },
+        { name: 'About', path: '/about' },
+        { name: 'Resume', path: '/resume' },
+        { name: 'Stack', path: '/stack' },
     ];
 
     return (

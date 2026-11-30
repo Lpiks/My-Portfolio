@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useMessages } from '../../context/MessageContext';
-import { FaTrash, FaReply, FaEnvelopeOpen } from 'react-icons/fa';
+import { FaTrash, FaReply, FaEnvelopeOpen, FaSearch } from 'react-icons/fa';
 import Skeleton from 'react-loading-skeleton';
 import { toast } from 'react-hot-toast';
 import { motion } from 'framer-motion';
@@ -11,6 +11,17 @@ const Inbox = () => {
     const [selectedMessage, setSelectedMessage] = useState(null);
     const [deleteModal, setDeleteModal] = useState({ isOpen: false, messageId: null, senderName: '' });
     const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
+    const [unreadOnly, setUnreadOnly] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
+
+    const filteredMessages = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return messages.filter((m) => {
+            if (unreadOnly && m.isRead) return false;
+            if (!q) return true;
+            return `${m.senderName} ${m.senderEmail} ${m.subject || ''} ${m.message}`.toLowerCase().includes(q);
+        });
+    }, [messages, unreadOnly, searchQuery]);
 
     useEffect(() => {
         fetchMessages();
@@ -56,16 +67,39 @@ const Inbox = () => {
 
             {/* List View - Hidden on mobile if detail is open */}
             <div className={`w-full md:w-1/3 bg-secondary border border-glass-border rounded-2xl overflow-hidden flex flex-col ${isMobileDetailOpen ? 'hidden md:flex' : 'flex'}`}>
-                <div className="p-4 border-b border-glass-border bg-primary/30">
-                    <h2 className="font-bold text-white">Inbox ({messages.length})</h2>
+                <div className="p-4 border-b border-glass-border bg-primary/30 space-y-3">
+                    <div className="flex items-center justify-between">
+                        <h2 className="font-bold text-white">Inbox ({filteredMessages.length})</h2>
+                        <button
+                            type="button"
+                            onClick={() => setUnreadOnly(!unreadOnly)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-mono border transition-colors ${
+                                unreadOnly
+                                    ? 'bg-accent text-primary border-accent font-bold'
+                                    : 'bg-white/5 text-gray-400 border-glass-border hover:text-white'
+                            }`}
+                        >
+                            {unreadOnly ? 'Unread Only' : 'All'}
+                        </button>
+                    </div>
+                    <div className="relative">
+                        <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs" />
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search sender or subject..."
+                            className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-primary/60 border border-glass-border text-xs text-white placeholder-gray-500 focus:outline-none focus:border-accent"
+                        />
+                    </div>
                 </div>
                 <div className="flex-1 overflow-y-auto p-2 space-y-2">
                     {loading ? (
                         <Skeleton count={5} height={80} baseColor="#1f2937" highlightColor="#374151" className="mb-2" />
-                    ) : messages.length === 0 ? (
-                        <div className="text-center text-gray-500 py-10">No messages</div>
+                    ) : filteredMessages.length === 0 ? (
+                        <div className="text-center text-gray-500 py-10">No matching messages</div>
                     ) : (
-                        messages.map(msg => (
+                        filteredMessages.map(msg => (
                             <div
                                 key={msg._id}
                                 onClick={() => handleSelectMessage(msg)}

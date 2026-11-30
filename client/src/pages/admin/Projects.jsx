@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import api from '../../utils/api';
-import { FaPlus } from 'react-icons/fa';
+import { FaPlus, FaSearch, FaTimes } from 'react-icons/fa';
 import ProjectTable from '../../components/admin/ProjectTable';
 import ProjectDetailModal from '../../components/admin/ProjectDetailModal';
 import DeleteConfirmationModal from '../../components/admin/DeleteConfirmationModal';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
+import { CATEGORY_TABS, classifyProject, getCategoryLabel } from '../../utils/projectClassifier';
 
 const Projects = () => {
     const [projects, setProjects] = useState([]);
@@ -20,13 +21,27 @@ const Projects = () => {
     // Delete Modal State
     const [deleteModal, setDeleteModal] = useState({ isOpen: false, projectId: null, projectTitle: '' });
 
+    const [activeCategory, setActiveCategory] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && isFormOpen && !isSubmitting) {
+                setIsFormOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [isFormOpen, isSubmitting]);
+
     // Form State
     const [formData, setFormData] = useState({
         title: '',
         description: '',
         techStack: '',
+        category: 'web',
         features: '',
-        liveLink: '',
         liveLink: '',
         repoLink: '',
         demoVideo: '',
@@ -75,8 +90,8 @@ const Projects = () => {
             title: project.title,
             description: project.description,
             techStack: project.techStack.join(', '),
+            category: classifyProject(project).category,
             features: project.features ? project.features.join(', ') : '',
-            liveLink: project.liveLink || '',
             liveLink: project.liveLink || '',
             repoLink: project.repoLink || '',
             demoVideo: project.demoVideo || '',
@@ -143,6 +158,7 @@ const Projects = () => {
         data.append('title', formData.title);
         data.append('description', formData.description);
         data.append('techStack', formData.techStack);
+        data.append('category', formData.category);
         data.append('features', formData.features);
         data.append('liveLink', formData.liveLink);
         data.append('repoLink', formData.repoLink);
@@ -172,6 +188,7 @@ const Projects = () => {
         }
 
         const toastId = toast.loading('Saving...');
+        setIsSubmitting(true);
         try {
             const config = {
                 headers: { 'Content-Type': 'multipart/form-data' },
@@ -187,7 +204,7 @@ const Projects = () => {
             }
             setIsFormOpen(false);
             setEditingProject(null);
-            setFormData({ title: '', description: '', techStack: '', features: '', liveLink: '', repoLink: '', demoVideo: '', featuredOnHome: false, displayOrder: 0 });
+            setFormData({ title: '', description: '', techStack: '', category: 'web', features: '', liveLink: '', repoLink: '', demoVideo: '', featuredOnHome: false, displayOrder: 0 });
             setSelectedFiles([]);
             setSelectedVideo(null);
             setPreviewImages([]);
@@ -197,8 +214,26 @@ const Projects = () => {
         } catch (error) {
             console.error(error);
             toast.error(error.response?.data?.message || 'Error saving project', { id: toastId });
+        } finally {
+            setIsSubmitting(false);
         }
     };
+
+    const handleRemoveNewFile = (idxToRemove) => {
+        URL.revokeObjectURL(previewImages[idxToRemove]);
+        setPreviewImages((prev) => prev.filter((_, i) => i !== idxToRemove));
+        setSelectedFiles((prev) => prev.filter((_, i) => i !== idxToRemove));
+    };
+
+    const parsedTechPreview = useMemo(
+        () => formData.techStack.split(',').map((t) => t.trim()).filter(Boolean),
+        [formData.techStack]
+    );
+
+    const detectedMeta = useMemo(
+        () => classifyProject({ title: formData.title, techStack: parsedTechPreview }),
+        [formData.title, parsedTechPreview]
+    );
 
     const resetForm = () => {
         setIsFormOpen(true);
@@ -211,19 +246,69 @@ const Projects = () => {
         setImagesToDelete([]);
     };
 
+    const filteredProjects = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        return projects
+            .filter((p) => {
+                const { category } = classifyProject(p);
+                if (activeCategory !== 'all' && category !== activeCategory) return false;
+                if (!q) return true;
+                return `${p.title} ${(p.techStack || []).join(' ')}`.toLowerCase().includes(q);
+            })
+            .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+    }, [projects, activeCategory, searchQuery]);
+
+    const featuredCount = useMemo(() => projects.filter((p) => p.featuredOnHome).length, [projects]);
+
     return (
         <div className="space-y-6">
-            <div className="flex justify-end items-center">
-                <button
-                    onClick={resetForm}
-                    className="flex items-center gap-2 bg-accent hover:bg-accent-dark text-white px-4 py-2 rounded-lg font-bold transition-colors"
-                >
-                    <FaPlus /> Add Project
-                </button>
+            <div className="flex flex-col lg:flex-row gap-4 justify-between items-stretch lg:items-center">
+                <div className="flex flex-wrap items-center gap-2">
+                    {CATEGORY_TABS.map((tab) => {
+                        const active = activeCategory === tab.id;
+                        return (
+                            <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() => setActiveCategory(tab.id)}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-mono border transition-colors ${
+                                    active
+                                        ? 'bg-accent text-primary border-accent font-bold'
+                                        : 'bg-secondary text-gray-300 border-glass-border hover:border-white/30'
+                                }`}
+                            >
+                                {tab.label}
+                            </button>
+                        );
+                    })}
+                    <span className="px-3 py-1.5 rounded-full bg-white/5 border border-glass-border text-xs font-mono text-gray-300 tabular-nums">
+                        Home Featured: <strong className="text-accent">{featuredCount}</strong>
+                    </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative flex-1 sm:w-64">
+                        <FaSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Filter projects..."
+                            className="w-full pl-9 pr-3 py-2 rounded-lg bg-secondary border border-glass-border text-sm text-white placeholder-gray-400 focus:outline-none focus:border-accent"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        onClick={resetForm}
+                        className="flex items-center gap-2 bg-accent hover:bg-accent-dark text-primary px-4 py-2 rounded-lg font-bold transition-colors shrink-0"
+                    >
+                        <FaPlus /> Add Project
+                    </button>
+                </div>
             </div>
 
             <ProjectTable
-                projects={projects}
+                projects={filteredProjects}
                 loading={loading}
                 onEdit={handleEdit}
                 onDelete={(id) => {
@@ -258,28 +343,76 @@ const Projects = () => {
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.95 }}
-                            className="bg-secondary border border-glass-border w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl p-6 shadow-2xl"
+                            className="bg-secondary border border-glass-border w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl p-6 md:p-8 shadow-2xl"
                         >
-                            <h2 className="text-2xl font-bold mb-6">{editingProject ? 'Edit Project' : 'New Project'}</h2>
+                            <div className="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-glass-border">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <h2 className="text-2xl font-bold font-heading text-white">
+                                        {editingProject ? 'Edit Project' : 'New Project'}
+                                    </h2>
+                                    <span className="px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent text-xs font-mono">
+                                        Category: {getCategoryLabel(formData.category)}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => !isSubmitting && setIsFormOpen(false)}
+                                    aria-label="Close modal"
+                                    className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
+                                >
+                                    <FaTimes />
+                                </button>
+                            </div>
 
                             <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                                 <div className="space-y-4">
                                     {/* Left Column: Inputs */}
                                     <div>
-                                        <label className="text-sm text-gray-400 block mb-1">Title</label>
-                                        <input className="w-full bg-primary/50 border border-glass-border p-3 rounded-lg text-white" value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} required />
+                                        <label className="text-xs font-mono uppercase tracking-wider text-gray-400 block mb-1.5">Title *</label>
+                                        <input className="w-full bg-primary/60 border border-glass-border focus:border-accent focus:outline-none p-3 rounded-xl text-sm text-white" value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} required />
                                     </div>
                                     <div>
-                                        <label className="text-sm text-gray-400 block mb-1">Tech Stack (comma separated)</label>
-                                        <input className="w-full bg-primary/50 border border-glass-border p-3 rounded-lg text-white" value={formData.techStack} onChange={e => setFormData({ ...formData, techStack: e.target.value })} required />
+                                        <label className="text-xs font-mono uppercase tracking-wider text-gray-400 block mb-1.5">Category *</label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {CATEGORY_TABS.filter((t) => t.id !== 'all').map((tab) => {
+                                                const selected = formData.category === tab.id;
+                                                return (
+                                                    <button
+                                                        key={tab.id}
+                                                        type="button"
+                                                        onClick={() => setFormData({ ...formData, category: tab.id })}
+                                                        className={`px-3 py-2 rounded-xl text-xs font-mono border text-left transition-all ${
+                                                            selected
+                                                                ? 'bg-accent text-primary border-accent font-bold'
+                                                                : 'bg-primary/60 text-gray-300 border-glass-border hover:border-white/30'
+                                                        }`}
+                                                    >
+                                                        {tab.label}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
                                     </div>
                                     <div>
-                                        <label className="text-sm text-gray-400 block mb-1">Live Link</label>
-                                        <input className="w-full bg-primary/50 border border-glass-border p-3 rounded-lg text-white" value={formData.liveLink} onChange={e => setFormData({ ...formData, liveLink: e.target.value })} />
+                                        <label className="text-xs font-mono uppercase tracking-wider text-gray-400 block mb-1.5">Tech Stack (comma separated) *</label>
+                                        <input className="w-full bg-primary/60 border border-glass-border focus:border-accent focus:outline-none p-3 rounded-xl text-sm text-white" value={formData.techStack} onChange={e => setFormData({ ...formData, techStack: e.target.value })} placeholder="React 19, Electron, TypeScript..." required />
+                                        {parsedTechPreview.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 mt-2">
+                                                {parsedTechPreview.map((t, i) => (
+                                                    <span key={`${t}-${i}`} className="px-2 py-0.5 rounded-full bg-primary border border-glass-border text-[11px] font-mono text-accent">
+                                                        {t}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
                                     </div>
                                     <div>
-                                        <label className="text-sm text-gray-400 block mb-1">Repo Link *</label>
-                                        <input className="w-full bg-primary/50 border border-glass-border p-3 rounded-lg text-white" value={formData.repoLink} onChange={e => setFormData({ ...formData, repoLink: e.target.value })} required />
+                                        <label className="text-xs font-mono uppercase tracking-wider text-gray-400 block mb-1.5">Live Link</label>
+                                        <input className="w-full bg-primary/60 border border-glass-border focus:border-accent focus:outline-none p-3 rounded-xl text-sm text-white" value={formData.liveLink} onChange={e => setFormData({ ...formData, liveLink: e.target.value })} placeholder="https://... (leave empty for Desktop/Bot)" />
+                                    </div>
+                                    <div>
+                                        <label className="text-xs font-mono uppercase tracking-wider text-gray-400 block mb-1.5">Repo Link *</label>
+                                        <input className="w-full bg-primary/60 border border-glass-border focus:border-accent focus:outline-none p-3 rounded-xl text-sm text-white" value={formData.repoLink} onChange={e => setFormData({ ...formData, repoLink: e.target.value })} placeholder="https://github.com/Lpiks/..." required />
                                     </div>
                                     <div>
                                         <label className="text-sm text-gray-400 block mb-1">Demo Video (Upload MP4/WebM)</label>
@@ -386,8 +519,16 @@ const Projects = () => {
                                             <p className="text-xs text-gray-500 mb-2">New Uploads Preview</p>
                                             <div className="grid grid-cols-2 gap-2">
                                                 {previewImages.map((src, idx) => (
-                                                    <div key={idx} className="aspect-video rounded-lg overflow-hidden border border-glass-border bg-black relative">
+                                                    <div key={idx} className="aspect-video rounded-lg overflow-hidden border border-glass-border bg-black relative group">
                                                         <img src={src} alt={`Preview ${idx}`} className="w-full h-full object-cover" />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveNewFile(idx)}
+                                                            aria-label="Remove pending image"
+                                                            className="absolute top-1.5 right-1.5 bg-red-500/85 hover:bg-red-600 text-white p-1 rounded-full opacity-90 hover:opacity-100 transition-opacity"
+                                                        >
+                                                            <FaTimes size={10} />
+                                                        </button>
                                                     </div>
                                                 ))}
                                             </div>
@@ -396,9 +537,20 @@ const Projects = () => {
                                 </div>
 
                                 <div className="col-span-1 lg:col-span-2 flex justify-end gap-3 mt-4 pt-4 border-t border-glass-border">
-                                    <button type="button" onClick={() => setIsFormOpen(false)} className="px-6 py-2 rounded-lg hover:bg-white/5 text-gray-300">Cancel</button>
-                                    <button type="submit" className="px-6 py-2 bg-accent hover:bg-accent-dark text-white rounded-lg font-bold">
-                                        {editingProject ? 'Update Project' : 'Create Project'}
+                                    <button
+                                        type="button"
+                                        disabled={isSubmitting}
+                                        onClick={() => setIsFormOpen(false)}
+                                        className="px-6 py-2.5 rounded-xl hover:bg-white/5 text-gray-300 disabled:opacity-50"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={isSubmitting}
+                                        className="px-6 py-2.5 bg-accent hover:bg-accent-dark text-primary rounded-xl font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                        {isSubmitting ? 'Saving...' : editingProject ? 'Update Project' : 'Create Project'}
                                     </button>
                                 </div>
                             </form>
