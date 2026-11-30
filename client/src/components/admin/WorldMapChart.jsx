@@ -104,6 +104,16 @@ const WorldMapChart = ({ data = [], metricLabel = 'Visitors' }) => {
 
     const handleMouseUp = () => setIsDragging(false);
 
+    const handleWheel = (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.35 : 1 / 1.35;
+        setZoom((z) => {
+            const next = Math.max(1, Math.min(8, +(z * factor).toFixed(2)));
+            if (next === 1) setPan({ x: 0, y: 0 });
+            return next;
+        });
+    };
+
     const handleReset = () => {
         setZoom(1);
         setPan({ x: 0, y: 0 });
@@ -134,6 +144,7 @@ const WorldMapChart = ({ data = [], metricLabel = 'Visitors' }) => {
                     onMouseDown={handleMouseDown}
                     onMouseMove={handleMouseMove}
                     onMouseUp={handleMouseUp}
+                    onWheel={handleWheel}
                     onMouseLeave={() => {
                         setIsDragging(false);
                         setHovered(null);
@@ -194,18 +205,27 @@ const WorldMapChart = ({ data = [], metricLabel = 'Visitors' }) => {
                     </svg>
 
                     {/* Zoom Controls */}
-                    <div className="absolute bottom-3 right-3 flex flex-col gap-1 bg-secondary/90 backdrop-blur-md border border-glass-border rounded-lg p-1 shadow-xl">
+                    <div className="absolute bottom-3 right-3 flex flex-col items-center gap-1 bg-secondary/90 backdrop-blur-md border border-glass-border rounded-lg p-1 shadow-xl">
+                        <span className="text-[10px] font-mono text-accent px-1.5 py-0.5 tabular-nums">
+                            {zoom.toFixed(1)}x
+                        </span>
                         <button
                             type="button"
-                            onClick={() => setZoom((z) => Math.min(4, +(z + 0.5).toFixed(1)))}
+                            onClick={() => setZoom((z) => Math.min(8, +(z * 1.5).toFixed(2)))}
                             aria-label="Zoom in"
-                            className="p-2 text-gray-300 hover:text-accent transition-colors rounded"
+                            className="p-2 text-gray-300 hover:text-accent transition-colors rounded border-t border-glass-border"
                         >
                             <FaPlus size={11} />
                         </button>
                         <button
                             type="button"
-                            onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))}
+                            onClick={() =>
+                                setZoom((z) => {
+                                    const next = Math.max(1, +(z / 1.5).toFixed(2));
+                                    if (next === 1) setPan({ x: 0, y: 0 });
+                                    return next;
+                                })
+                            }
                             aria-label="Zoom out"
                             className="p-2 text-gray-300 hover:text-accent transition-colors rounded border-t border-glass-border"
                         >
